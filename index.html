@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ভোটার তালিকা অনুসন্ধান</title>
+<style>
+:root{--bg:#eef3f1;--surface:#fff;--ink:#10231f;--muted:#566b65;--line:#cfdad5;--primary:#0f6b53;--primary-ink:#fff;--soft:#e2f0ea;--male:#1d5fa8;--female:#a23a6b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1715;--surface:#14221f;--ink:#e6f0ec;--muted:#93aaa3;--line:#2a3d38;--primary:#3fc29c;--primary-ink:#06231b;--soft:#1b3029;--male:#7fb4f0;--female:#f19ac1;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Bengali","Hind Siliguri","Kalpurush","SolaimanLipi",system-ui,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.6rem;margin:8px 0 2px}
+.sub{color:var(--muted);margin:0 0 20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.steps{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+@media(max-width:560px){.steps,.fields{grid-template-columns:1fr!important}}
+label{display:block;font-size:.88rem;color:var(--muted);margin-bottom:4px}
+label b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--soft);color:var(--primary);font-size:.75rem;margin-right:6px}
+select,input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+select:disabled{opacity:.45}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--primary);outline-offset:1px}
+.fields{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.full{grid-column:1/-1}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;padding:10px 20px;border-radius:8px;border:1px solid var(--primary);background:var(--primary);color:var(--primary-ink);cursor:pointer;font-weight:600}
+button.ghost{background:transparent;color:var(--primary)}
+.path{font-size:.9rem;color:var(--muted);margin:0 0 12px}
+.path strong{color:var(--ink)}
+.msg{color:var(--muted);padding:8px 0}
+.count{font-weight:600;margin:4px 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--male);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.card.f{border-left-color:var(--female)}
+.card h3{margin:0 0 6px;font-size:1.1rem;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.tag{font-size:.78rem;font-weight:600;color:var(--male)}
+.card.f .tag{color:var(--female)}
+dl{margin:0;display:grid;grid-template-columns:110px 1fr;gap:2px 10px;font-size:.95rem}
+dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:560px){dl{grid-template-columns:92px 1fr}}
+mark{background:var(--soft);color:inherit;border-radius:3px;padding:0 2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ভোটার তালিকা অনুসন্ধান</h1>
+<p class="sub">জেলা থেকে শুরু করে গ্রাম বেছে নিন, তারপর খুঁজুন।</p>
+
+<div class="panel">
+<div class="steps">
+<div><label for="sD"><b>১</b>জেলা</label><select id="sD"></select></div>
+<div><label for="sU"><b>২</b>উপজেলা</label><select id="sU" disabled></select></div>
+<div><label for="sI"><b>৩</b>ইউনিয়ন / ওয়ার্ড</label><select id="sI" disabled></select></div>
+<div><label for="sA"><b>৪</b>গ্রাম (ভোটার এলাকা)</label><select id="sA" disabled></select></div>
+</div>
+</div>
+
+<div class="panel" id="search" hidden>
+<p class="path" id="path"></p>
+<div class="fields">
+<div class="full"><label for="f_name">নাম</label><input id="f_name" placeholder="যেমন: পারভেজ খন্দকার" autocomplete="off"></div>
+<div><label for="f_voter">ভোটার নং</label><input id="f_voter" inputmode="numeric" autocomplete="off"></div>
+<div><label for="f_birth">জন্ম তারিখ</label><input id="f_birth" placeholder="দিন/মাস/সাল" autocomplete="off"></div>
+<div><label for="f_father">পিতার নাম</label><input id="f_father" autocomplete="off"></div>
+<div><label for="f_mother">মাতার নাম</label><input id="f_mother" autocomplete="off"></div>
+<div><label for="f_prof">পেশা</label><input id="f_prof" autocomplete="off"></div>
+<div><label for="f_addr">ঠিকানা</label><input id="f_addr" autocomplete="off"></div>
+</div>
+<div class="bar"><button id="go">খুঁজুন</button><button id="clear" class="ghost">মুছে ফেলুন</button></div>
+</div>
+
+<div id="out" aria-live="polite"></div>
+</div>
+
+<script src="index.js"></script>
+<script>
+var DB={};
+function D(c,rows){DB[c]=rows;}
+var $=function(i){return document.getElementById(i)};
+var sel={D:$('sD'),U:$('sU'),I:$('sI'),A:$('sA')};
+var BN='০১২৩৪৫৬৭৮৯';
+function bn(s){return s.replace(/[0-9]/g,function(d){return BN[d]})}
+function norm(s){return bn(s).replace(/\s+/g,' ').trim()}
+function uniq(a){return a.filter(function(v,i){return a.indexOf(v)===i})}
+function fill(el,label,items,val){
+  el.innerHTML='<option value="">— '+label+' —</option>'+items.map(function(x){return '<option value="'+val(x)+'">'+x+'</option>'}).join('');
+  el.disabled=!items.length;
+}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+fill(sel.D,'জেলা বাছুন',uniq(INDEX.map(function(r){return r[0]})),function(x){return x});
+sel.D.onchange=function(){
+  var d=sel.D.value;
+  fill(sel.U,'উপজেলা বাছুন',uniq(INDEX.filter(function(r){return r[0]===d}).map(function(r){return r[1]})),function(x){return x});
+  fill(sel.I,'ইউনিয়ন / ওয়ার্ড বাছুন',[],String);fill(sel.A,'গ্রাম বাছুন',[],String);reset();
+};
+sel.U.onchange=function(){
+  var d=sel.D.value,u=sel.U.value;
+  fill(sel.I,'ইউনিয়ন / ওয়ার্ড বাছুন',uniq(INDEX.filter(function(r){return r[0]===d&&r[1]===u}).map(function(r){return r[2]})),function(x){return x});
+  fill(sel.A,'গ্রাম বাছুন',[],String);reset();
+};
+var areaList=[];
+sel.I.onchange=function(){
+  areaList=INDEX.filter(function(r){return r[0]===sel.D.value&&r[1]===sel.U.value&&r[2]===sel.I.value});
+  sel.A.innerHTML='<option value="">— গ্রাম বাছুন —</option>'+areaList.map(function(r){return '<option value="'+r[4]+'">'+r[3]+' ('+bn(String(r[5]))+' জন)</option>'}).join('');
+  sel.A.disabled=!areaList.length;reset();
+};
+var cur=null,rows=[],shown=0;
+function reset(){cur=null;$('search').hidden=true;$('out').innerHTML='';}
+sel.A.onchange=function(){
+  reset();var code=sel.A.value;if(!code)return;
+  $('out').innerHTML='<p class="msg">ডেটা লোড হচ্ছে…</p>';
+  load(code,function(ok){
+    if(!ok){$('out').innerHTML='<p class="msg">এই এলাকার ডেটা ফাইল পাওয়া যায়নি। g১, g২… ফাইলগুলো index.html-এর পাশে আছে কি না দেখুন।</p>';return;}
+    cur=code;rows=DB[code];
+    var r=areaList.filter(function(x){return x[4]===code})[0];
+    $('path').innerHTML=esc(r[0])+' › '+esc(r[1])+' › '+esc(r[2])+' › <strong>'+esc(r[3])+'</strong> · মোট '+bn(String(rows.length))+' জন';
+    $('search').hidden=false;$('out').innerHTML='<p class="msg">উপরের যেকোনো ঘরে লিখে “খুঁজুন” চাপুন।</p>';
+    $('f_name').focus();
+  });
+};
+function load(code,cb){
+  if(DB[code])return cb(true);
+  var gid=INDEX.filter(function(r){return r[4]===code})[0][6];
+  var s=document.createElement('script');s.src='g'+gid+'.js';
+  s.onload=function(){cb(!!DB[code])};s.onerror=function(){cb(false)};
+  document.head.appendChild(s);
+}
+var F=[['f_name',1],['f_voter',2],['f_father',3],['f_mother',4],['f_prof',5],['f_birth',6],['f_addr',7]];
+var hits=[],terms=[];
+function search(){
+  if(!cur)return;
+  terms=F.map(function(f){return [f[1],norm($(f[0]).value)]}).filter(function(t){return t[1]});
+  if(!terms.length){$('out').innerHTML='<p class="msg">অন্তত একটি ঘরে কিছু লিখুন।</p>';return;}
+  hits=rows.filter(function(r){return terms.every(function(t){return r[t[0]].indexOf(t[1])>-1})});
+  shown=0;$('out').innerHTML='<p class="count">'+(hits.length?bn(String(hits.length))+' জন পাওয়া গেছে':'কাউকে পাওয়া যায়নি')+'</p><div id="list"></div><div class="bar" id="more" hidden><button class="ghost" id="moreBtn">আরও দেখান</button></div>';
+  if(!hits.length){$('out').innerHTML+='<p class="msg">বানান বদলে বা কম ঘর পূরণ করে আবার চেষ্টা করুন।</p>';return;}
+  $('moreBtn').onclick=page;page();
+}
+function hl(s,idx){
+  var t=terms.filter(function(x){return x[0]===idx})[0];s=esc(s);
+  if(!t)return s;var q=esc(t[1]),i=s.indexOf(q);
+  return i<0?s:s.slice(0,i)+'<mark>'+q+'</mark>'+s.slice(i+q.length);
+}
+function page(){
+  var end=Math.min(shown+50,hits.length),h='';
+  for(var i=shown;i<end;i++){
+    var r=hits[i],f=r[8]==='মহিলা';
+    h+='<article class="card'+(f?' f':'')+'"><h3><span>'+hl(r[1],1)+'</span><span class="tag">'+r[8]+' · ক্রম '+r[0]+'</span></h3><dl>'+
+    '<dt>ভোটার নং</dt><dd>'+hl(r[2],2)+'</dd><dt>পিতা</dt><dd>'+hl(r[3],3)+'</dd><dt>মাতা</dt><dd>'+hl(r[4],4)+'</dd>'+
+    '<dt>পেশা</dt><dd>'+hl(r[5],5)+'</dd><dt>জন্ম তারিখ</dt><dd>'+hl(r[6],6)+'</dd><dt>ঠিকানা</dt><dd>'+hl(r[7],7)+'</dd></dl></article>';
+  }
+  $('list').insertAdjacentHTML('beforeend',h);shown=end;$('more').hidden=shown>=hits.length;
+}
+$('go').onclick=search;
+$('clear').onclick=function(){F.forEach(function(f){$(f[0]).value=''});$('out').innerHTML='';$('f_name').focus();};
+$('search').addEventListener('keydown',function(e){if(e.key==='Enter')search();});
+</script>
+</body>
+</html>
